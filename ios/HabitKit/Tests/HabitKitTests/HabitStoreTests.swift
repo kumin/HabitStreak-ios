@@ -15,6 +15,10 @@ actor FakeHabitAPI: HabitAPIProtocol {
 
     func setFailure(_ error: APIError?) { failWith = error }
 
+    /// When set, markDone waits this long before answering, like a slow network.
+    var markDoneDelay: Duration?
+    func setMarkDoneDelay(_ delay: Duration?) { markDoneDelay = delay }
+
     private func record(_ call: String, _ today: Date?) throws {
         calls.append(call)
         if let today { todays.append(DayFormat.string(from: today, calendar: testCalendar)) }
@@ -40,6 +44,7 @@ actor FakeHabitAPI: HabitAPIProtocol {
 
     func markDone(id: Habit.ID, today: Date) async throws -> Habit {
         try record("markDone \(id)", today)
+        if let markDoneDelay { try await Task.sleep(for: markDoneDelay) }
         return makeHabit(id: id, name: "Read", doneToday: true, streak: 1)
     }
 
@@ -203,5 +208,31 @@ final class FakeClock: @unchecked Sendable {
         #expect(!HabitStore.isValidName(""))
         #expect(HabitStore.isValidName(String(repeating: "a", count: 40)))
         #expect(!HabitStore.isValidName(String(repeating: "a", count: 41)))
+    }
+
+    @Test func secondTapWhilePendingIsIgnored() async {
+        let api = FakeHabitAPI(habits: [makeHabit(id: 1, name: "Read")])
+        await api.setMarkDoneDelay(.milliseconds(200))
+        let store = makeStore(api)
+        await store.load()
+        let habit = store.habits[0]
+
+        async let first: Void = store.toggle(habit)
+        async let second: Void = store.toggle(habit)
+        _ = await (first, second)
+
+        #expect(await api.calls.filter { $0.hasPrefix("markDone") }.count == 1)
+        #expect(store.habits[0].doneToday)
+    }
+
+    @Test func canToggleAgainAfterRequestFinishes() async {
+        let api = FakeHabitAPI(habits: [makeHabit(id: 1, name: "Read")])
+        let store = makeStore(api)
+        await store.load()
+
+        await store.toggle(store.habits[0])
+        await store.toggle(store.habits[0])
+
+        #expect(await api.calls.suffix(2) == ["markDone 1", "unmark 1"])
     }
 }

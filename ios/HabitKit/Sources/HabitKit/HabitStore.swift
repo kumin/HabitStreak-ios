@@ -31,6 +31,8 @@ public final class HabitStore {
     public var doneTodayCount: Int { habits.filter(\.doneToday).count }
 
     private let api: any HabitAPIProtocol
+    /// Habits with a toggle request on its way; a second tap meanwhile is ignored.
+    private var pending: Set<Habit.ID> = []
     private let now: @Sendable () -> Date
 
     /// `now` is read on every call, so "today" is right even after midnight.
@@ -56,6 +58,8 @@ public final class HabitStore {
 
     /// Marks today done, or undoes it, and shows the server's updated habit.
     public func toggle(_ habit: Habit) async {
+        guard pending.insert(habit.id).inserted else { return }
+        defer { pending.remove(habit.id) }
         do {
             let updated = habit.doneToday
                 ? try await api.unmark(id: habit.id, today: now())
