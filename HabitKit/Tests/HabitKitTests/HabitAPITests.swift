@@ -37,12 +37,16 @@ let testCalendar: Calendar = {
 let testToday = testCalendar.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: 0, minute: 30))!
 
 let habitJSON = """
-{"id":1,"name":"Read","emoji":"📚","createdAt":"2026-12-11T09:00:00.123456Z",
+{"id":"019b2a7e-5c1d-7a3e-9f10-3b6c2d8e4a11","name":"Read","emoji":"📚","createdAt":"2026-12-11T09:00:00.123456Z",
  "doneToday":true,"currentStreak":3,"bestStreak":5,
  "lastSevenDays":[{"date":"2026-12-05","done":false},{"date":"2026-12-06","done":false},
   {"date":"2026-12-07","done":true},{"date":"2026-12-08","done":false},{"date":"2026-12-09","done":true},
   {"date":"2026-12-10","done":true},{"date":"2026-12-11","done":true}]}
 """
+
+/// Built from upper case on purpose: paths must still use the lower-case form.
+let sampleID = UUID(uuidString: "019B2A7E-5C1D-7A3E-9F10-3B6C2D8E4A11")!
+let sampleIDPath = "019b2a7e-5c1d-7a3e-9f10-3b6c2d8e4a11"
 
 func makeAPI(_ transport: FakeTransport) -> HabitAPI {
     HabitAPI(baseURL: URL(string: "http://localhost:8080")!, transport: transport, calendar: testCalendar)
@@ -56,7 +60,7 @@ func makeAPI(_ transport: FakeTransport) -> HabitAPI {
         let habits = try await api.list(today: testToday)
 
         let habit = try #require(habits.first)
-        #expect(habit.id == 1)
+        #expect(habit.id == sampleID)
         #expect(habit.name == "Read")
         #expect(habit.emoji == "📚")
         #expect(habit.doneToday)
@@ -101,24 +105,37 @@ func makeAPI(_ transport: FakeTransport) -> HabitAPI {
         let transport = FakeTransport(json: habitJSON)
         let api = makeAPI(transport)
 
-        _ = try await api.markDone(id: 1, today: testToday)
-        _ = try await api.unmark(id: 1, today: testToday)
+        _ = try await api.markDone(id: sampleID, today: testToday)
+        _ = try await api.unmark(id: sampleID, today: testToday)
 
         let requests = transport.requests
         #expect(requests.map(\.httpMethod) == ["PUT", "DELETE"])
         #expect(requests.allSatisfy {
-            $0.url?.absoluteString == "http://localhost:8080/api/habits/1/completions/2026-12-11?today=2026-12-11"
+            $0.url?.absoluteString == "http://localhost:8080/api/habits/\(sampleIDPath)/completions/2026-12-11?today=2026-12-11"
         })
     }
 
     @Test func deleteSendsDelete() async throws {
         let transport = FakeTransport(status: 204, json: "")
 
-        try await makeAPI(transport).delete(id: 7)
+        try await makeAPI(transport).delete(id: sampleID)
 
         let request = try #require(transport.requests.first)
         #expect(request.httpMethod == "DELETE")
-        #expect(request.url?.absoluteString == "http://localhost:8080/api/habits/7")
+        #expect(request.url?.absoluteString == "http://localhost:8080/api/habits/\(sampleIDPath)")
+    }
+
+    @Test func pathsUseLowercaseUUID() async throws {
+        let transport = FakeTransport(json: habitJSON)
+        let api = makeAPI(transport)
+
+        _ = try await api.markDone(id: sampleID, today: testToday)
+        _ = try await api.unmark(id: sampleID, today: testToday)
+        try await api.delete(id: sampleID)
+
+        let paths = transport.requests.compactMap { $0.url?.path() }
+        #expect(paths.count == 3)
+        #expect(paths.allSatisfy { $0.contains(sampleIDPath) && $0 == $0.lowercased() })
     }
 
     @Test func problemDetailBecomesAPIError() async throws {
