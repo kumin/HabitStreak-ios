@@ -43,7 +43,7 @@ public struct HabitAPI: Sendable {
     }
 
     public func delete(id: Habit.ID) async throws {
-        _ = try await send("DELETE", "api/habits/\(id)", today: nil)
+        _ = try await send("DELETE", "api/habits/\(idPath(id))", today: nil)
     }
 
     /// Marks the habit done for `today`.
@@ -58,8 +58,13 @@ public struct HabitAPI: Sendable {
 
     // MARK: - Plumbing
 
+    /// The id as it goes in a URL: lower case, the form the server returns.
+    private func idPath(_ id: Habit.ID) -> String {
+        id.uuidString.lowercased()
+    }
+
     private func completionPath(_ id: Habit.ID, _ day: Date) -> String {
-        "api/habits/\(id)/completions/\(DayFormat.string(from: day, calendar: calendar))"
+        "api/habits/\(idPath(id))/completions/\(DayFormat.string(from: day, calendar: calendar))"
     }
 
     private func send(_ method: String, _ path: String, today: Date?, body: Data? = nil) async throws -> Data {
