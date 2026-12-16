@@ -10,16 +10,9 @@ DerivedData/
 .build/
 .swiftpm/
 
-# Maven
-backend/target/
-
 # IDEs
 .idea/
-*.iml
 .vscode/
 
 # Local-only notes (spec, plan, evidence); never committed
 docs/
-
-# Local secrets (scripts/db.sh writes the dev DB password here)
-.env

@@ -3,7 +3,7 @@
 # Command Line Tools, which need the Testing framework paths passed explicitly.
 set -euo pipefail
 
-cd "$(dirname "$0")/../ios/HabitKit"
+cd "$(dirname "$0")/../HabitKit"
 
 FLAGS=()
 if xcode-select -p | grep -q CommandLineTools; then
