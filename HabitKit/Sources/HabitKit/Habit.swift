@@ -2,7 +2,8 @@ import Foundation
 
 /// A habit as the API returns it, with streaks worked out for the "today" the app sent.
 public struct Habit: Codable, Identifiable, Hashable, Sendable {
-    public let id: Int64
+    /// UUIDv7 made by the server; sent as a string in JSON.
+    public let id: UUID
     public let name: String
     public let emoji: String
     public let createdAt: Date
@@ -13,7 +14,7 @@ public struct Habit: Codable, Identifiable, Hashable, Sendable {
     public let lastSevenDays: [DayStatus]
 
     public init(
-        id: Int64, name: String, emoji: String, createdAt: Date, doneToday: Bool,
+        id: UUID, name: String, emoji: String, createdAt: Date, doneToday: Bool,
         currentStreak: Int, bestStreak: Int, lastSevenDays: [DayStatus]
     ) {
         self.id = id

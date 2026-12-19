@@ -32,7 +32,7 @@ actor FakeHabitAPI: HabitAPIProtocol {
 
     func create(name: String, emoji: String, today: Date) async throws -> Habit {
         try record("create \(name)", today)
-        let habit = makeHabit(id: Int64(habits.count + 100), name: name, emoji: emoji)
+        let habit = makeHabit(id: uid(habits.count + 100), name: name, emoji: emoji)
         habits.append(habit)
         return habit
     }
@@ -54,7 +54,12 @@ actor FakeHabitAPI: HabitAPIProtocol {
     }
 }
 
-func makeHabit(id: Int64, name: String, emoji: String = "📚", doneToday: Bool = false, streak: Int = 0) -> Habit {
+/// A readable fixed UUID for tests: uid(1) is 00000000-0000-7000-8000-000000000001.
+func uid(_ n: Int) -> UUID {
+    UUID(uuidString: String(format: "00000000-0000-7000-8000-%012d", n))!
+}
+
+func makeHabit(id: UUID, name: String, emoji: String = "📚", doneToday: Bool = false, streak: Int = 0) -> Habit {
     Habit(id: id, name: name, emoji: emoji, createdAt: Date(timeIntervalSince1970: 0), doneToday: doneToday,
           currentStreak: streak, bestStreak: streak, lastSevenDays: [])
 }
@@ -81,7 +86,7 @@ final class FakeClock: @unchecked Sendable {
     }
 
     @Test func loadSuccess() async {
-        let api = FakeHabitAPI(habits: [makeHabit(id: 1, name: "Read", doneToday: true), makeHabit(id: 2, name: "Run")])
+        let api = FakeHabitAPI(habits: [makeHabit(id: uid(1), name: "Read", doneToday: true), makeHabit(id: uid(2), name: "Run")])
         let store = makeStore(api)
 
         await store.load()
@@ -92,7 +97,7 @@ final class FakeClock: @unchecked Sendable {
     }
 
     @Test func loadFailureThenRetryRecovers() async {
-        let api = FakeHabitAPI(habits: [makeHabit(id: 1, name: "Read")])
+        let api = FakeHabitAPI(habits: [makeHabit(id: uid(1), name: "Read")])
         await api.setFailure(.unreachable)
         let store = makeStore(api)
 
@@ -107,31 +112,31 @@ final class FakeClock: @unchecked Sendable {
     }
 
     @Test func toggleUndoneCallsMarkDoneAndReplacesRow() async {
-        let api = FakeHabitAPI(habits: [makeHabit(id: 1, name: "Read"), makeHabit(id: 2, name: "Run")])
+        let api = FakeHabitAPI(habits: [makeHabit(id: uid(1), name: "Read"), makeHabit(id: uid(2), name: "Run")])
         let store = makeStore(api)
         await store.load()
 
         await store.toggle(store.habits[0])
 
-        #expect(await api.calls.last == "markDone 1")
+        #expect(await api.calls.last == "markDone \(uid(1))")
         #expect(store.habits[0].doneToday)
         #expect(store.habits[0].currentStreak == 1)
-        #expect(store.habits.map(\.id) == [1, 2])
+        #expect(store.habits.map(\.id) == [uid(1), uid(2)])
     }
 
     @Test func toggleDoneCallsUnmark() async {
-        let api = FakeHabitAPI(habits: [makeHabit(id: 1, name: "Read", doneToday: true, streak: 1)])
+        let api = FakeHabitAPI(habits: [makeHabit(id: uid(1), name: "Read", doneToday: true, streak: 1)])
         let store = makeStore(api)
         await store.load()
 
         await store.toggle(store.habits[0])
 
-        #expect(await api.calls.last == "unmark 1")
+        #expect(await api.calls.last == "unmark \(uid(1))")
         #expect(!store.habits[0].doneToday)
     }
 
     @Test func toggleFailureKeepsRowAndSetsError() async {
-        let api = FakeHabitAPI(habits: [makeHabit(id: 1, name: "Read")])
+        let api = FakeHabitAPI(habits: [makeHabit(id: uid(1), name: "Read")])
         let store = makeStore(api)
         await store.load()
         await api.setFailure(.unreachable)
@@ -143,7 +148,7 @@ final class FakeClock: @unchecked Sendable {
     }
 
     @Test func addAppendsHabit() async throws {
-        let api = FakeHabitAPI(habits: [makeHabit(id: 1, name: "Read")])
+        let api = FakeHabitAPI(habits: [makeHabit(id: uid(1), name: "Read")])
         let store = makeStore(api)
         await store.load()
 
@@ -166,31 +171,31 @@ final class FakeClock: @unchecked Sendable {
     }
 
     @Test func deleteRemovesRow() async {
-        let api = FakeHabitAPI(habits: [makeHabit(id: 1, name: "Read"), makeHabit(id: 2, name: "Run")])
+        let api = FakeHabitAPI(habits: [makeHabit(id: uid(1), name: "Read"), makeHabit(id: uid(2), name: "Run")])
         let store = makeStore(api)
         await store.load()
 
         await store.delete(store.habits[0])
 
-        #expect(store.habits.map(\.id) == [2])
-        #expect(await api.calls.last == "delete 1")
+        #expect(store.habits.map(\.id) == [uid(2)])
+        #expect(await api.calls.last == "delete \(uid(1))")
     }
 
     @Test func deleteFailureRestoresRowAtSameIndex() async {
-        let api = FakeHabitAPI(habits: [makeHabit(id: 1, name: "Read"), makeHabit(id: 2, name: "Run"),
-                                         makeHabit(id: 3, name: "Water")])
+        let api = FakeHabitAPI(habits: [makeHabit(id: uid(1), name: "Read"), makeHabit(id: uid(2), name: "Run"),
+                                         makeHabit(id: uid(3), name: "Water")])
         let store = makeStore(api)
         await store.load()
         await api.setFailure(.unreachable)
 
         await store.delete(store.habits[1])
 
-        #expect(store.habits.map(\.id) == [1, 2, 3])
+        #expect(store.habits.map(\.id) == [uid(1), uid(2), uid(3)])
         #expect(store.lastError == APIError.unreachable.localizedDescription)
     }
 
     @Test func todayIsReadOnEveryCall() async {
-        let api = FakeHabitAPI(habits: [makeHabit(id: 1, name: "Read")])
+        let api = FakeHabitAPI(habits: [makeHabit(id: uid(1), name: "Read")])
         let store = makeStore(api)
 
         await store.load()
@@ -211,7 +216,7 @@ final class FakeClock: @unchecked Sendable {
     }
 
     @Test func secondTapWhilePendingIsIgnored() async {
-        let api = FakeHabitAPI(habits: [makeHabit(id: 1, name: "Read")])
+        let api = FakeHabitAPI(habits: [makeHabit(id: uid(1), name: "Read")])
         await api.setMarkDoneDelay(.milliseconds(200))
         let store = makeStore(api)
         await store.load()
@@ -226,13 +231,13 @@ final class FakeClock: @unchecked Sendable {
     }
 
     @Test func canToggleAgainAfterRequestFinishes() async {
-        let api = FakeHabitAPI(habits: [makeHabit(id: 1, name: "Read")])
+        let api = FakeHabitAPI(habits: [makeHabit(id: uid(1), name: "Read")])
         let store = makeStore(api)
         await store.load()
 
         await store.toggle(store.habits[0])
         await store.toggle(store.habits[0])
 
-        #expect(await api.calls.suffix(2) == ["markDone 1", "unmark 1"])
+        #expect(await api.calls.suffix(2) == ["markDone \(uid(1))", "unmark \(uid(1))"])
     }
 }
