@@ -12,4 +12,4 @@ if xcode-select -p | grep -q CommandLineTools; then
   FLAGS=(-Xswiftc "-F$F" -Xlinker "-F$F" -Xlinker -rpath -Xlinker "$F" -Xlinker -rpath -Xlinker "$L")
 fi
 
-exec swift test "${FLAGS[@]}" "$@"
+exec swift test ${FLAGS[@]+"${FLAGS[@]}"} "$@"
