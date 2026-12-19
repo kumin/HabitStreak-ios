@@ -117,8 +117,9 @@ struct HabitRow: View {
                     .foregroundStyle(.secondary)
                 WeekDots(days: habit.lastSevenDays)
             }
-
-            Spacer()
+            // Take all the width between the emoji and the check, so names and the streak
+            // line don't wrap early.
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             Button(action: toggle) {
                 Image(systemName: habit.doneToday ? "checkmark.circle.fill" : "circle")
