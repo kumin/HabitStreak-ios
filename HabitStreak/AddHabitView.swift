@@ -1,25 +1,32 @@
 import SwiftUI
-import SwiftData
+import HabitKit
 
 struct AddHabitView: View {
-    @Environment(\.modelContext) private var modelContext
+    let store: HabitStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var name = ""
     @State private var emoji = "✅"
+    /// True while the create request is on its way; stops a second tap from adding the habit twice.
+    @State private var saving = false
+    /// The server's reason when it says no (for example a name that's too long).
+    @State private var errorText: String?
 
     private let emojis = ["✅", "💧", "🏃", "📚", "🧘", "🥗", "😴", "🦷", "💪", "✍️", "🎸", "🌱", "🚶", "💊", "🧹", "📵"]
-
-    private var trimmedName: String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Habit") {
+                Section {
                     TextField("e.g. Drink 8 glasses of water", text: $name)
                         .onSubmit(save)
+                } header: {
+                    Text("Habit")
+                } footer: {
+                    if let errorText {
+                        Text(errorText)
+                            .foregroundStyle(.red)
+                    }
                 }
 
                 Section("Icon") {
@@ -44,16 +51,30 @@ struct AddHabitView: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add", action: save)
-                        .disabled(trimmedName.isEmpty)
+                    if saving {
+                        ProgressView()
+                    } else {
+                        Button("Add", action: save)
+                            .disabled(!HabitStore.isValidName(name))
+                    }
                 }
             }
+            .interactiveDismissDisabled(saving)
         }
     }
 
     private func save() {
-        guard !trimmedName.isEmpty else { return }
-        modelContext.insert(Habit(name: trimmedName, emoji: emoji))
-        dismiss()
+        guard HabitStore.isValidName(name), !saving else { return }
+        saving = true
+        errorText = nil
+        Task {
+            defer { saving = false }
+            do {
+                try await store.add(name: name, emoji: emoji)
+                dismiss()
+            } catch {
+                errorText = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            }
+        }
     }
 }
