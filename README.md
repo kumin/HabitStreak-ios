@@ -8,7 +8,8 @@ The backend (Spring Boot + PostgreSQL) lives in [kumin/HabitStreak](https://gith
 | Path | What it is |
 | --- | --- |
 | `HabitKit/` | Swift package: API models, `HabitAPI` client and the `HabitStore` screen state. All app logic lives here, tested with Swift Testing. |
-| `HabitStreak/` | Draft SwiftUI views. They move into an Xcode app project that uses `HabitKit`. |
+| `HabitStreak.xcodeproj`, `HabitStreak/` | The iOS app (iOS 17+, iPhone). Its SwiftUI views get all data from `HabitStore` in `HabitKit`. |
+| `Info.plist` | Only allows plain HTTP to local addresses, for the dev backend on `localhost:8080`. |
 | `scripts/test.sh` | Runs the `HabitKit` tests. |
 
 ## Requirements
@@ -25,3 +26,17 @@ scripts/test.sh
 
 Works with full Xcode and with only the Command Line Tools (the script passes the Swift Testing
 framework paths the Command Line Tools need).
+
+## Run the app
+
+1. Start the backend (see the backend README): `scripts/db.sh`, then `scripts/backend.sh`.
+2. Open `HabitStreak.xcodeproj` in Xcode, pick an iPhone simulator, and press ⌘R.
+
+Or from the command line:
+
+```sh
+xcodebuild -project HabitStreak.xcodeproj -scheme HabitStreak \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' build
+```
+
+The simulator reaches the backend at `http://localhost:8080`. A real iPhone can't, because the backend only listens on the Mac itself.
